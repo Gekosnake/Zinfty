@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com https://apis.google.com https://accounts.google.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; connect-src 'self' https://*.googleapis.com https://*.firebaseio.com https://*.firebaseapp.com wss://*.firebaseio.com; frame-src 'self' https://*.firebaseapp.com https://accounts.google.com;" />
+  <meta name="referrer" content="strict-origin-when-cross-origin" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>Zinfty Admin — 피드백 · 평점</title>
+  <link rel="icon" type="image/png" href="./logo.png" />
+  <style>
+    :root{--sky:#0ea5e9;--sky-d:#0284c7;--sky-s:#e0f2fe;--bd:#e2e8f0;--txt:#0f172a;--sub:#475569;--mut:#94a3b8}
+    *{box-sizing:border-box;margin:0;padding:0}
+    [hidden]{display:none!important}
+    body{font-family:-apple-system,BlinkMacSystemFont,"Pretendard","Segoe UI",sans-serif;background:#f8fafc;color:var(--txt);min-height:100vh}
+    header{background:#fff;border-bottom:1px solid var(--bd);position:sticky;top:0;z-index:5}
+    .hi{max-width:1100px;margin:0 auto;padding:12px 20px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+    .hi img{width:36px;height:36px;border-radius:10px}
+    .hi h1{font-size:1.1rem;font-weight:800;margin-right:auto}
+    .hi a{color:var(--sky-d);font-size:.86rem;font-weight:700;text-decoration:none}
+    main{max-width:1100px;margin:24px auto 60px;padding:0 20px}
+    .card{background:#fff;border:1px solid var(--bd);border-radius:16px;padding:20px;margin-bottom:16px}
+    .gate{max-width:420px;margin:12vh auto;text-align:center}
+    .gate p{color:var(--sub);margin:10px 0 18px}
+    .btn{display:inline-flex;align-items:center;gap:6px;padding:8px 14px;border-radius:10px;border:1px solid var(--bd);background:#fff;font-size:.84rem;font-weight:700;cursor:pointer;color:var(--txt)}
+    .btn:hover{background:var(--sky-s)}
+    .btn.pri{background:var(--sky);color:#fff;border-color:var(--sky)}
+    .btn.del{color:#b91c1c;border-color:#fecaca}
+    .btn.sm{padding:5px 10px;font-size:.78rem}
+    .tabs{display:flex;gap:6px;margin-bottom:16px}
+    .tab{padding:9px 16px;border-radius:999px;border:1px solid var(--bd);background:#fff;font-weight:700;font-size:.88rem;cursor:pointer;color:var(--sub)}
+    .tab.on{background:var(--sky);color:#fff;border-color:var(--sky)}
+    .filters{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;align-items:center}
+    select,input{padding:8px 10px;border-radius:10px;border:1px solid var(--bd);font-size:.85rem;background:#fff}
+    .stats{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+    .stat{background:#fff;border:1px solid var(--bd);border-radius:12px;padding:10px 14px;font-size:.82rem;color:var(--sub);font-weight:700}
+    .stat b{font-size:1.15rem;color:var(--txt);margin-right:4px}
+    .fb{background:#fff;border:1px solid var(--bd);border-left:4px solid var(--sky);border-radius:14px;padding:14px 16px;margin-bottom:10px}
+    .fb.t-bug{border-left-color:#ef4444}.fb.t-idea{border-left-color:#f59e0b}.fb.t-other{border-left-color:#94a3b8}
+    .fb.s-done{opacity:.6}
+    .fb .top{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:.8rem;color:var(--sub);font-weight:700;margin-bottom:6px}
+    .fb .msg{white-space:pre-wrap;overflow-wrap:anywhere;font-size:.92rem;line-height:1.55;margin-bottom:8px}
+    .fb .meta{font-size:.76rem;color:var(--mut);font-family:monospace;overflow-wrap:anywhere;margin-bottom:8px}
+    .fb .acts{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+    .pill{padding:2px 8px;border-radius:999px;font-size:.72rem;font-weight:800}
+    .p-new{background:var(--sky-s);color:var(--sky-d)}.p-progress{background:#ffedd5;color:#c2410c}.p-done{background:#dcfce7;color:#15803d}
+    table{width:100%;border-collapse:collapse;font-size:.86rem}
+    th,td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--bd);vertical-align:top}
+    th{color:var(--sub);font-size:.78rem}
+    .stars{color:#f59e0b;white-space:nowrap}
+    .empty{text-align:center;color:var(--mut);padding:40px 0}
+    .err{color:#b91c1c;font-weight:700}
+  </style>
+</head>
+<body>
+  <header>
+    <div class="hi">
+      <img src="./logo.png" alt="" />
+      <h1>Zinfty Admin · 피드백 & 평점</h1>
+      <a href="./admin.html">← 기존 관리자 페이지</a>
+      <span id="who" style="font-size:.82rem;color:var(--sub)"></span>
+      <button id="logoutBtn" class="btn sm" hidden>로그아웃</button>
+    </div>
+  </header>
+  <main>
+    <div id="gate" class="card gate">
+      <h2>관리자 로그인</h2>
+      <p id="gateMsg">관리자 화이트리스트에 등록된 Google 계정으로 로그인하세요.</p>
+      <button id="loginBtn" class="btn pri">Google 계정으로 로그인</button>
+    </div>
+
+    <div id="panel" hidden>
+      <div class="tabs">
+        <button class="tab on" data-tab="fb">📮 피드백 · 버그 제보</button>
+        <button class="tab" data-tab="rt">⭐ 서비스 평점 · 후기</button>
+      </div>
+
+      <section data-pane="fb">
+        <div class="stats" id="fbStats"></div>
+        <div class="filters">
+          <select id="fStatus"><option value="">전체 상태</option><option value="new">접수됨</option><option value="progress">처리 중</option><option value="done">완료</option></select>
+          <select id="fType"><option value="">전체 종류</option><option value="bug">🐞 버그</option><option value="idea">💡 개선 제안</option><option value="other">💬 기타</option></select>
+          <select id="fService"><option value="">전체 서비스</option></select>
+          <input id="fSearch" type="search" placeholder="내용 · 연락처 검색" />
+        </div>
+        <div id="fbList"><div class="empty">불러오는 중…</div></div>
+      </section>
+
+      <section data-pane="rt" hidden>
+        <div class="card">
+          <table>
+            <thead><tr><th>서비스</th><th>평균</th><th>참여</th><th>클릭</th><th></th></tr></thead>
+            <tbody id="rtTable"></tbody>
+          </table>
+        </div>
+        <div class="card" id="rvCard" hidden>
+          <h3 id="rvTitle" style="margin-bottom:10px"></h3>
+          <div id="rvList"></div>
+        </div>
+      </section>
+    </div>
+  </main>
+  <script type="module" src="./feedback.core.js"></script>
+</body>
+</html>

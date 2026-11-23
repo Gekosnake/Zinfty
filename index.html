@@ -2,8 +2,8 @@
 <html lang="ko">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com https://apis.google.com https://www.googletagmanager.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; connect-src 'self' https://*.googleapis.com https://*.firebaseio.com https://*.firebaseapp.com wss://*.firebaseio.com https://ipapi.co https://api.ipify.org https://www.google-analytics.com; frame-src 'self' https://*.firebaseapp.com;" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com https://apis.google.com https://accounts.google.com https://www.googletagmanager.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; connect-src 'self' https://*.googleapis.com https://*.firebaseio.com https://*.firebaseapp.com wss://*.firebaseio.com https://ipapi.co https://api.ipify.org https://www.google-analytics.com; frame-src 'self' https://*.firebaseapp.com https://accounts.google.com;" />
   <meta name="referrer" content="strict-origin-when-cross-origin" />
   <title>Zinfty — All Services Hub</title>
   <meta name="description" content="Zinfty 통합 서비스 허브 — 소셜, 게임, 유틸리티와 AI 서비스를 한곳에서 만나보세요." />
@@ -11,9 +11,97 @@
   <meta name="theme-color" content="#0ea5e9" />
   <link id="dynamicFavicon" rel="icon" type="image/png" href="./logo.png" />
   <link rel="apple-touch-icon" href="./logo.png" />
+  <link rel="stylesheet" href="./hub.css" />
 </head>
 <body>
-  <div id="app"></div>
+  <div id="app">
+    <div id="blkOv" class="blk" hidden>
+      <div>
+        <h1>🚫 접근이 제한된 IP입니다</h1>
+        <p>보안 정책에 의해 현재 네트워크에서의 서비스 이용이 차단되었습니다.</p>
+      </div>
+    </div>
+
+    <div id="hubWrap">
+      <div id="ntcBar" class="nb" hidden></div>
+
+      <header>
+        <div class="hi">
+          <a href="#" class="br" data-nav="home"><img src="./logo.png" alt="" /><span class="bt">Zinfty</span></a>
+          <nav class="topnav" aria-label="주요 메뉴">
+            <a href="#" data-nav="home"><span aria-hidden="true">🏠</span>홈</a>
+            <a href="#favorites" data-nav="favorites"><span aria-hidden="true">⭐</span>즐겨찾기</a>
+            <a href="#search" data-nav="search"><span aria-hidden="true">🔍</span>검색</a>
+            <a href="#me" data-nav="me"><span class="nav-avatar" aria-hidden="true">👤</span>내 정보</a>
+          </nav>
+          <button id="pwaBtn" class="ib" type="button" hidden>📲 앱 설치</button>
+        </div>
+      </header>
+
+      <!-- 홈 -->
+      <section class="view" data-view="home">
+        <div class="hr">
+          <img src="./logo.png" alt="Zinfty Hub" class="hl" />
+          <h1>Zinfty Service Hub</h1>
+          <p>모든 Zinfty 웹 서비스와 AI 도구를 한곳에서 바로 실행하세요.</p>
+          <div class="fb" id="catBar">
+            <button class="fbtn on" type="button" data-cat="all">✨ 전체 보기</button>
+            <button class="fbtn" type="button" data-cat="social"><span aria-hidden="true">💬</span> 소셜 &amp; 채팅</button>
+            <button class="fbtn" type="button" data-cat="entertainment"><span aria-hidden="true">🎮</span> 게임 &amp; 엔터</button>
+            <button class="fbtn" type="button" data-cat="tools"><span aria-hidden="true">🛠️</span> 유틸리티 &amp; AI</button>
+          </div>
+        </div>
+        <div class="gw" data-grid="home" aria-busy="true">
+          <div class="sc sk"><div class="sk-row"><i class="sk-ic"></i><i class="sk-pill"></i></div><i class="sk-l w60"></i><i class="sk-l w90"></i><i class="sk-l w70"></i><i class="sk-foot"></i></div>
+          <div class="sc sk"><div class="sk-row"><i class="sk-ic"></i><i class="sk-pill"></i></div><i class="sk-l w60"></i><i class="sk-l w90"></i><i class="sk-l w70"></i><i class="sk-foot"></i></div>
+          <div class="sc sk"><div class="sk-row"><i class="sk-ic"></i><i class="sk-pill"></i></div><i class="sk-l w60"></i><i class="sk-l w90"></i><i class="sk-l w70"></i><i class="sk-foot"></i></div>
+          <div class="sc sk"><div class="sk-row"><i class="sk-ic"></i><i class="sk-pill"></i></div><i class="sk-l w60"></i><i class="sk-l w90"></i><i class="sk-l w70"></i><i class="sk-foot"></i></div>
+          <div class="sc sk"><div class="sk-row"><i class="sk-ic"></i><i class="sk-pill"></i></div><i class="sk-l w60"></i><i class="sk-l w90"></i><i class="sk-l w70"></i><i class="sk-foot"></i></div>
+          <div class="sc sk"><div class="sk-row"><i class="sk-ic"></i><i class="sk-pill"></i></div><i class="sk-l w60"></i><i class="sk-l w90"></i><i class="sk-l w70"></i><i class="sk-foot"></i></div>
+        </div>
+      </section>
+
+      <!-- 즐겨찾기 -->
+      <section class="view" data-view="favorites" hidden>
+        <div class="vh"><h1>⭐ 즐겨찾기</h1><p>카드의 ☆ 버튼을 눌러 자주 쓰는 서비스를 모아두세요.</p></div>
+        <div class="gw" data-grid="favorites"></div>
+      </section>
+
+      <!-- 검색 -->
+      <section class="view" data-view="search" hidden>
+        <div class="vh">
+          <h1>🔍 검색</h1>
+          <div class="sw">
+            <input type="search" id="searchInput" placeholder="서비스명, 설명, 서브도메인 검색" autocomplete="off" enterkeyhint="search" aria-label="서비스 검색" />
+          </div>
+        </div>
+        <div class="gw" data-grid="search"></div>
+      </section>
+
+      <!-- 내 정보 -->
+      <section class="view" data-view="me" hidden>
+        <div class="vh narrow"><h1>👤 내 정보</h1></div>
+        <div class="me" id="meBox"></div>
+      </section>
+
+      <footer>© 2026 Zinfty. All rights reserved.</footer>
+    </div>
+
+    <!-- 모바일 하단 탭바 -->
+    <nav class="tabbar" aria-label="하단 메뉴">
+      <a href="#" data-nav="home"><span class="ti" aria-hidden="true">🏠</span><span>홈</span></a>
+      <a href="#favorites" data-nav="favorites"><span class="ti" aria-hidden="true">⭐</span><span>즐겨찾기</span></a>
+      <a href="#search" data-nav="search"><span class="ti" aria-hidden="true">🔍</span><span>검색</span></a>
+      <a href="#me" data-nav="me"><span class="ti nav-avatar" aria-hidden="true">👤</span><span>내 정보</span></a>
+    </nav>
+
+    <!-- 서비스 상세 (평점 · 제보) -->
+    <dialog id="detailDlg" class="dlg" aria-labelledby="detailTitle"></dialog>
+    <!-- 피드백 / 버그 제보 -->
+    <dialog id="fbDlg" class="dlg" aria-labelledby="fbTitle"></dialog>
+
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  </div>
   <script type="module" src="./hub.core.js"></script>
 </body>
 </html>

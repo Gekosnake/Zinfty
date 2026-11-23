@@ -1,7 +1,9 @@
-const CACHE_NAME = "zinfty-hub-v2";
+const CACHE_NAME = "zinfty-hub-v3";
 const ASSETS_TO_CACHE = [
   "./",
   "./index.html",
+  "./hub.css",
+  "./hub.core.js",
   "./logo.png",
   "./manifest.json"
 ];
