@@ -11,5 +11,54 @@
 <body>
   <div id="adminRoot"></div>
   <script type="module" src="./admin.core.js"></script>
+
+  <!-- 피드백 관리 바로가기: 로그인 후 오른쪽 아래에 표시 -->
+  <style>
+    #fbShortcut {
+      position: fixed; right: 16px; bottom: 16px; z-index: 2147483000;
+      display: none; align-items: center; gap: 6px;
+      padding: 10px 14px; border-radius: 999px;
+      background: #ff6b35; color: #fff; font: 600 14px/1 system-ui, sans-serif;
+      text-decoration: none; box-shadow: 0 4px 14px rgba(0,0,0,.25);
+    }
+    #fbShortcut:hover { filter: brightness(1.08); }
+    #fbShortcut .n {
+      min-width: 18px; padding: 2px 6px; border-radius: 999px;
+      background: #fff; color: #ff6b35; font-size: 12px; text-align: center;
+    }
+    #fbShortcut .n:empty { display: none; }
+  </style>
+  <a id="fbShortcut" href="./feedback.html" target="_blank" rel="noopener" title="버그 신고 · 의견 · 후기 관리">
+    🐞 피드백 관리 <span class="n"></span>
+  </a>
+  <script type="module">
+    import { getApps } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+    import { getFirestore, collection, query, where, getCountFromServer } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+    const btn = document.getElementById("fbShortcut");
+    const badge = btn.querySelector(".n");
+
+    async function showNewCount(app) {
+      try {
+        const snap = await getCountFromServer(
+          query(collection(getFirestore(app), "feedback"), where("status", "==", "new"))
+        );
+        const n = snap.data().count;
+        badge.textContent = n > 0 ? (n > 99 ? "99+" : String(n)) : "";
+      } catch { badge.textContent = ""; }
+    }
+
+    const wait = setInterval(() => {
+      const app = getApps()[0];
+      if (!app) return;
+      clearInterval(wait);
+      onAuthStateChanged(getAuth(app), user => {
+        btn.style.display = user ? "inline-flex" : "none";
+        if (user) showNewCount(app);
+      });
+    }, 300);
+    setTimeout(() => clearInterval(wait), 30000);
+  </script>
 </body>
 </html>
