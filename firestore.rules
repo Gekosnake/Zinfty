@@ -1,0 +1,142 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isAdmin() {
+      return request.auth != null && (
+        request.auth.token.email == "leemyungsu486@gmail.com" ||
+        (exists(/databases/$(database)/documents/admins/$(request.auth.token.email)) &&
+         get(/databases/$(database)/documents/admins/$(request.auth.token.email)).data.active == true)
+      );
+    }
+
+    match /admins/{adminEmail} {
+      allow read: if request.auth != null && (request.auth.token.email == adminEmail || isAdmin());
+      // 본인 이메일로 "신청"만 가능 — active: true(승인)는 기존 관리자만 바꿀 수 있음
+      allow create: if request.auth != null && request.auth.token.email == adminEmail
+        && request.resource.data.get('active', false) != true;
+      allow update, delete: if isAdmin();
+    }
+
+    match /services/{serviceId} {
+      allow read: if true;
+      allow create, delete: if isAdmin();
+      allow update: if isAdmin()
+        || clickOnly()
+        || (request.auth != null && ratingAggregateOnly(serviceId));
+
+      function clickOnly() {
+        return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['clicks'])
+          && request.resource.data.clicks == resource.data.get('clicks', 0) + 1;
+      }
+
+      function ratingAggregateOnly(sid) {
+        let rp = /databases/$(database)/documents/services/$(sid)/ratings/$(request.auth.uid);
+        let had = exists(rp);
+        let has = existsAfter(rp);
+        let sb = had ? get(rp).data.score : 0;
+        let sa = has ? getAfter(rp).data.score : 0;
+        return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['ratingSum', 'ratingCount'])
+          && request.resource.data.get('ratingCount', 0) == resource.data.get('ratingCount', 0) + (has ? 1 : 0) - (had ? 1 : 0)
+          && request.resource.data.get('ratingSum', 0) == resource.data.get('ratingSum', 0) + sa - sb;
+      }
+
+      match /ratings/{uid} {
+        allow read: if true;
+
+        allow create: if request.auth != null && request.auth.uid == uid
+          && serviceOpen(serviceId)
+          && validRating()
+          && request.resource.data.uid == uid
+          && request.resource.data.createdAt == request.time
+          && aggregateMatches(serviceId);
+
+        allow update: if request.auth != null && request.auth.uid == uid
+          && serviceOpen(serviceId)
+          && validRating()
+          && request.resource.data.uid == resource.data.uid
+          && request.resource.data.createdAt == resource.data.createdAt
+          && aggregateMatches(serviceId);
+
+        allow delete: if request.auth != null
+          && (request.auth.uid == uid || isAdmin())
+          && aggregateMatches(serviceId);
+
+        function serviceOpen(sid) {
+          return get(/databases/$(database)/documents/services/$(sid)).data.get('status', 'live') in ['live', 'beta'];
+        }
+        function validRating() {
+          let d = request.resource.data;
+          return d.keys().hasOnly(['score', 'comment', 'displayName', 'updatedAt', 'uid', 'createdAt'])
+            && d.score is int && d.score >= 1 && d.score <= 5
+            && d.comment is string && d.comment.size() <= 200
+            && d.displayName is string && d.displayName.size() <= 20
+            && d.updatedAt == request.time;
+        }
+        function aggregateMatches(sid) {
+          let sp = /databases/$(database)/documents/services/$(sid);
+          let before = get(sp).data;
+          let after = getAfter(sp).data;
+          let sb = resource == null ? 0 : resource.data.score;
+          let sa = request.method == 'delete' ? 0 : request.resource.data.score;
+          let cd = (request.method == 'delete' ? 0 : 1) - (resource == null ? 0 : 1);
+          return after.get('ratingCount', 0) == before.get('ratingCount', 0) + cd
+            && after.get('ratingSum', 0) == before.get('ratingSum', 0) + sa - sb;
+        }
+      }
+    }
+
+    match /feedback/{fid} {
+      allow create: if validFeedback();
+      allow read: if isAdmin()
+        || (request.auth != null && resource.data.uid == request.auth.uid);
+      allow update: if isAdmin()
+        && request.resource.data.diff(resource.data).affectedKeys()
+             .hasOnly(['status', 'handledBy', 'handledAt', 'reply', 'repliedBy', 'repliedAt'])
+        && request.resource.data.status in ['new', 'progress', 'done']
+        && (!('reply' in request.resource.data)
+            || (request.resource.data.reply is string && request.resource.data.reply.size() <= 1000));
+      allow delete: if isAdmin();
+
+      function shortStr(v, n) { return v is string && v.size() <= n; }
+      function validFeedback() {
+        let d = request.resource.data;
+        return d.keys().hasOnly(['type', 'message', 'contact', 'serviceId', 'serviceName', 'uid', 'visitorUuid',
+                                 'browser', 'os', 'deviceType', 'viewport', 'pageUrl', 'status', 'createdAt'])
+          && d.keys().hasAll(['type', 'message', 'status', 'createdAt'])
+          && d.type in ['bug', 'idea', 'other']
+          && d.message is string && d.message.size() >= 5 && d.message.size() <= 1000
+          && d.status == 'new'
+          && d.createdAt == request.time
+          && (d.get('uid', null) == null || (request.auth != null && d.uid == request.auth.uid))
+          && shortStr(d.get('contact', ''), 100)
+          && shortStr(d.get('serviceId', ''), 100)
+          && shortStr(d.get('serviceName', ''), 50)
+          && shortStr(d.get('visitorUuid', ''), 64)
+          && shortStr(d.get('browser', ''), 40)
+          && shortStr(d.get('os', ''), 40)
+          && shortStr(d.get('deviceType', ''), 20)
+          && shortStr(d.get('viewport', ''), 20)
+          && shortStr(d.get('pageUrl', ''), 300);
+      }
+    }
+
+    match /settings/{docId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    match /visitors/{visitorId} {
+      allow read, delete: if isAdmin();
+      allow create: if request.resource.data.keys().hasAll(['visitorUuid', 'ip', 'visitedAt'])
+                    && request.resource.data.visitorUuid is string
+                    && request.resource.data.visitorUuid.size() < 60;
+      allow update: if request.resource.data.diff(resource.data).affectedKeys().hasOnly(['clickedServices', 'durationSec']);
+    }
+
+    match /blocked_ips/{ipDoc} {
+      allow get: if true;
+      allow list, write: if isAdmin();
+    }
+  }
+}
