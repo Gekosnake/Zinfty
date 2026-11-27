@@ -115,21 +115,117 @@ document.addEventListener("keydown", e => {
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js").catch(() => {});
 
 const isStandalone = window.matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+const UA = navigator.userAgent || "";
+const isIOS = /iPad|iPhone|iPod/.test(UA) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+const isKakao = /KAKAOTALK/i.test(UA);
+const isInApp = isKakao || /NAVER\(inapp|Instagram|FBAN|FBAV|Line\/|DaumApps|everytimeApp|BAND\//i.test(UA);
 let deferredPrompt = null;
 const pwaBtn = $("#pwaBtn");
+
+// 설치 가능: 크롬·엣지 등(설치 창) / 아이폰(공유 → 홈 화면에 추가 안내) / 앱 안 브라우저(외부 브라우저로 열기 안내)
+function installAvailable() {
+  return !isStandalone && !!(deferredPrompt || isIOS || isInApp);
+}
+function updateInstallBtn() {
+  pwaBtn.hidden = !installAvailable();
+}
 window.addEventListener("beforeinstallprompt", e => {
   e.preventDefault();
   deferredPrompt = e;
-  if (!isStandalone) pwaBtn.hidden = false;
+  updateInstallBtn();
+  if (state.view === "me") renderMe();
 });
-window.addEventListener("appinstalled", () => { deferredPrompt = null; pwaBtn.hidden = true; });
-pwaBtn.addEventListener("click", async () => {
-  if (!deferredPrompt) return;
-  deferredPrompt.prompt();
-  await deferredPrompt.userChoice.catch(() => {});
+window.addEventListener("appinstalled", () => {
   deferredPrompt = null;
-  pwaBtn.hidden = true;
+  updateInstallBtn();
+  toast("설치했어요! 홈 화면에서 Zinfty를 열어보세요.");
 });
+async function installApp() {
+  if (deferredPrompt) {
+    deferredPrompt.prompt();
+    await deferredPrompt.userChoice.catch(() => {});
+    deferredPrompt = null;
+    updateInstallBtn();
+    return;
+  }
+  showInstallGuide();
+}
+pwaBtn.addEventListener("click", installApp);
+updateInstallBtn();
+
+const infoDlg = $("#infoDlg");
+function showInstallGuide() {
+  let body;
+  if (isInApp) {
+    body = `
+      <p class="sd">${isKakao ? "카카오톡" : "앱"} 안에서 열린 브라우저에서는 설치할 수 없어요. 기본 브라우저로 열어서 설치해 주세요.</p>
+      ${isKakao ? `<button class="btn pri full" type="button" data-i="external" style="margin-bottom:14px">${isIOS ? "Safari" : "Chrome"}로 열기</button>` : ""}
+      <ol class="steps">
+        <li><span>화면 ${isIOS ? "아래" : "오른쪽 위"}의 <span class="kbd">${isIOS ? "⬆︎ 공유" : "⋮"}</span> 메뉴를 눌러요.</span></li>
+        <li><span><b>다른 브라우저로 열기</b>(${isIOS ? "Safari" : "Chrome"})를 골라요.</span></li>
+        <li><span>열린 화면에서 다시 <b>📲 앱 설치</b>를 눌러요.</span></li>
+      </ol>`;
+  } else if (isIOS) {
+    body = `
+      <p class="sd">아이폰·아이패드에서는 Safari 메뉴로 홈 화면에 추가할 수 있어요.</p>
+      <ol class="steps">
+        <li><span>화면 아래(아이패드는 위)의 <span class="kbd">⬆︎ 공유</span> 버튼을 눌러요.</span></li>
+        <li><span>목록을 내려 <span class="kbd">＋ 홈 화면에 추가</span>를 눌러요.</span></li>
+        <li><span>오른쪽 위 <b>추가</b>를 누르면 끝! 홈 화면의 Zinfty 아이콘으로 열면 돼요.</span></li>
+      </ol>`;
+  } else {
+    body = `
+      <ol class="steps">
+        <li><span>주소창 오른쪽의 <span class="kbd">설치 ⊕</span> 아이콘을 누르거나,</span></li>
+        <li><span>브라우저 메뉴 <span class="kbd">⋮</span>에서 <b>앱 설치</b> / <b>홈 화면에 추가</b>를 눌러요.</span></li>
+      </ol>`;
+  }
+  infoDlg.innerHTML = `
+    <div class="dlg-in">
+      <div class="dlg-h">
+        <h2 id="infoTitle">📲 앱으로 설치하기</h2>
+        <button class="x" type="button" data-i="close" aria-label="닫기">✕</button>
+      </div>
+      ${body}
+      <button class="btn full" type="button" data-i="close">확인</button>
+    </div>`;
+  if (!infoDlg.open) infoDlg.showModal();
+}
+infoDlg.addEventListener("click", e => {
+  if (e.target === infoDlg) return infoDlg.close();
+  const act = e.target.closest("[data-i]")?.dataset.i;
+  if (act === "close") infoDlg.close();
+  if (act === "external") location.href = "kakaotalk://web/openExternal?url=" + encodeURIComponent(location.href);
+});
+
+// =========================================================
+// 화면 테마 (자동 / 라이트 / 다크)
+// =========================================================
+const THEMES = { system: "🖥️ 자동", light: "☀️ 라이트", dark: "🌙 다크" };
+const darkMQ = window.matchMedia("(prefers-color-scheme: dark)");
+function themePref() {
+  const v = store.get("zinfty_theme", "system");
+  return THEMES[v] ? v : "system";
+}
+function applyTheme() {
+  const pref = themePref();
+  const dark = pref === "dark" || (pref === "system" && darkMQ.matches);
+  document.documentElement.dataset.theme = dark ? "dark" : "light";
+  $('meta[name="theme-color"]')?.setAttribute("content", dark ? "#0b1220" : "#0ea5e9");
+  const b = $("#themeBtn");
+  b.textContent = dark ? "☀️" : "🌙";
+  b.setAttribute("aria-label", dark ? "라이트 모드로 전환" : "다크 모드로 전환");
+}
+function setTheme(pref) {
+  store.set("zinfty_theme", pref);
+  applyTheme();
+  if (state.view === "me") renderMe();
+}
+darkMQ.addEventListener?.("change", applyTheme);
+$("#themeBtn").addEventListener("click", () => {
+  setTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark");
+});
+applyTheme();
 
 (function roundedFavicon() {
   const img = new Image();
@@ -325,7 +421,15 @@ function showView(view) {
     setTimeout(() => $("#searchInput").focus(), 50);
   }
   if (view === "favorites") renderFavorites();
-  if (view === "me") renderMe();
+  if (view === "me") {
+    if (state.user && myCache.feedback !== null) {
+      fetchMyFeedback(state.user).then(list => {
+        myCache.feedback = list;
+        if (state.view === "me") renderMe();
+      });
+    }
+    renderMe();
+  }
 }
 window.addEventListener("hashchange", () => showView(viewFromHash()));
 
@@ -521,6 +625,15 @@ onAuthStateChanged(auth, user => {
   $$(".nav-avatar").forEach(el => {
     el.innerHTML = user?.photoURL ? `<img src="${esc(user.photoURL)}" alt="" referrerpolicy="no-referrer" />` : "👤";
   });
+  updateReplyDot();
+  if (user) {
+    fetchMyFeedback(user).then(list => {
+      if (state.user?.uid !== user.uid) return;
+      myCache.feedback = list;
+      updateReplyDot();
+      if (state.view === "me") renderMe();
+    });
+  }
   if (state.view === "me") renderMe();
   if ($("#detailDlg").open && detailState.id) loadMyRating(detailState.id);
 });
@@ -529,6 +642,38 @@ onAuthStateChanged(auth, user => {
 // 내 정보
 // =========================================================
 const myCache = { ratings: null, feedback: null };
+
+async function fetchMyFeedback(u) {
+  try {
+    const snap = await getDocs(query(collection(db, "feedback"), where("uid", "==", u.uid), limit(30)));
+    return snap.docs.map(d => ({ id: d.id, ...d.data() }))
+      .sort((a, b) => toMs(b.createdAt) - toMs(a.createdAt));
+  } catch { return []; }
+}
+
+// 운영진 답변 "안 읽음" 표시 — 마지막으로 본 답변 시각을 기기에 저장
+function replySeenKey() { return "zinfty_reply_seen_" + (state.user?.uid || ""); }
+function replySeenMs() { return Number(store.get(replySeenKey())) || 0; }
+function latestReplyMs(list) {
+  return Math.max(0, ...(list || []).filter(f => f.reply).map(f => toMs(f.repliedAt)));
+}
+function updateReplyDot() {
+  const unseen = !!state.user && latestReplyMs(myCache.feedback) > replySeenMs();
+  $$('[data-nav="me"]').forEach(a => {
+    let d = $(".nav-dot", a);
+    if (unseen && !d) {
+      d = document.createElement("span");
+      d.className = "nav-dot";
+      d.setAttribute("aria-label", "새 답변");
+      a.append(d);
+    } else if (!unseen && d) d.remove();
+  });
+}
+function markRepliesSeen() {
+  const ms = latestReplyMs(myCache.feedback);
+  if (ms > replySeenMs()) store.set(replySeenKey(), String(ms));
+  updateReplyDot();
+}
 
 function renderMe() {
   const box = $("#meBox");
@@ -562,7 +707,22 @@ function renderMe() {
       </div>
     </div>`;
 
+  const pref = themePref();
+  const settingsBox = `
+    <div class="box">
+      <h2>🎨 화면 테마</h2>
+      <div class="seg">
+        ${Object.entries(THEMES).map(([k, v]) =>
+          `<label><input type="radio" name="theme" value="${k}" ${k === pref ? "checked" : ""} /><span>${v}</span></label>`).join("")}
+      </div>
+      ${installAvailable() ? `
+        <h2 style="margin-top:20px">📲 앱으로 설치</h2>
+        <p class="muted" style="margin-bottom:10px">홈 화면에 추가하면 앱처럼 바로 열 수 있어요.</p>
+        <button class="btn pri" type="button" data-me="install">앱 설치하기</button>` : ""}
+    </div>`;
+
   let ratingsBox = "", feedbackBox = "";
+  const seenBefore = replySeenMs();
   if (u) {
     ratingsBox = `<div class="box"><h2>⭐ 내가 남긴 평점</h2>${
       myCache.ratings === null ? `<p class="muted">불러오는 중…</p>`
@@ -574,9 +734,19 @@ function renderMe() {
     feedbackBox = `<div class="box"><h2>📮 내가 보낸 제보</h2>${
       myCache.feedback === null ? `<p class="muted">불러오는 중…</p>`
       : myCache.feedback.length === 0 ? `<p class="muted">보낸 제보가 없어요.</p>`
-      : `<ul class="list">${myCache.feedback.map(f => `
-          <li><span class="t">${esc(FEEDBACK_TYPES[f.type] || "")} · ${esc(f.serviceName || "허브 전체")} — ${esc(f.message)}</span>
-          <span class="fst fst-${esc(f.status in FEEDBACK_STATUS ? f.status : "new")}">${esc(FEEDBACK_STATUS[f.status] || FEEDBACK_STATUS.new)}</span></li>`).join("")}</ul>`
+      : `<ul class="fbl">${myCache.feedback.map(f => {
+          const st = f.status in FEEDBACK_STATUS ? f.status : "new";
+          const isNew = f.reply && toMs(f.repliedAt) > seenBefore;
+          return `
+          <li>
+            <div class="h">
+              <span>${esc(FEEDBACK_TYPES[f.type] || "")} · ${esc(f.serviceName || "허브 전체")} · ${esc(timeAgo(toMs(f.createdAt)))}</span>
+              <span class="fst fst-${st}">${esc(FEEDBACK_STATUS[st])}</span>
+            </div>
+            <div class="m">${esc(f.message)}</div>
+            ${f.reply ? `<div class="reply"><b>💬 운영진 답변${isNew ? `<span class="dot" aria-label="새 답변"></span>` : ""}</b><p>${esc(f.reply)}</p></div>` : ""}
+          </li>`;
+        }).join("")}</ul>`
     }</div>`;
   }
 
@@ -590,7 +760,8 @@ function renderMe() {
       </div>
     </div>`;
 
-  box.innerHTML = profile + statsBox + ratingsBox + feedbackBox + supportBox;
+  box.innerHTML = profile + statsBox + ratingsBox + feedbackBox + supportBox + settingsBox;
+  if (u && myCache.feedback) markRepliesSeen();
   if (u && (myCache.ratings === null || myCache.feedback === null)) loadMyData(u);
 }
 
@@ -607,13 +778,7 @@ async function loadMyData(u) {
         .map((snap, i) => snap?.exists() ? { id: list[i].id, name: list[i].name, score: Number(snap.data().score) || 0 } : null)
         .filter(Boolean);
     }
-    if (myCache.feedback === null) {
-      try {
-        const snap = await getDocs(query(collection(db, "feedback"), where("uid", "==", u.uid), limit(30)));
-        myCache.feedback = snap.docs.map(d => ({ id: d.id, ...d.data() }))
-          .sort((a, b) => toMs(b.createdAt) - toMs(a.createdAt));
-      } catch { myCache.feedback = []; }
-    }
+    if (myCache.feedback === null) myCache.feedback = await fetchMyFeedback(u);
   } finally {
     loadingMy = false;
   }
@@ -628,6 +793,10 @@ $("#meBox").addEventListener("click", e => {
   if (act === "logout") signOut(auth).then(() => toast("로그아웃했어요."));
   if (act === "feedback") openFeedback({ type: btn.dataset.type });
   if (act === "rate") openDetail(btn.dataset.id);
+  if (act === "install") installApp();
+});
+$("#meBox").addEventListener("change", e => {
+  if (e.target.name === "theme") setTheme(e.target.value);
 });
 
 // =========================================================
@@ -688,7 +857,10 @@ function renderDetail() {
       </div>
       <p class="sd" style="margin-bottom:8px">${esc(s.description)}</p>
       <p class="muted" style="font-family:monospace">${esc(s.subdomain)}</p>
-      ${isOpen(s) ? `<div style="margin-top:14px"><button class="btn pri full" type="button" data-d="open">바로가기 ↗</button></div>` : ""}
+      <div class="row" style="margin-top:14px">
+        ${isOpen(s) ? `<button class="btn pri" type="button" data-d="open" style="flex:1">바로가기 ↗</button>` : ""}
+        <button class="btn" type="button" data-d="share" ${isOpen(s) ? "" : `style="flex:1"`}>🔗 공유</button>
+      </div>
 
       <div class="sec">
         <h3>평점</h3>
@@ -825,6 +997,7 @@ detailDlg.addEventListener("click", e => {
   if (act === "save") saveRating();
   if (act === "delete") deleteRating();
   if (act === "open" && s) openService(s);
+  if (act === "share" && s) shareService(s);
   if (act === "report" && s) { detailDlg.close(); openFeedback({ serviceId: s.id, type: "bug" }); }
 });
 detailDlg.addEventListener("input", e => {
@@ -835,6 +1008,33 @@ detailDlg.addEventListener("input", e => {
   }
 });
 detailDlg.addEventListener("close", () => { detailState.id = null; });
+
+// 공유 링크: 허브 주소 + ?s=서비스ID → 열면 그 서비스 상세창이 바로 뜸
+function shareUrl(s) {
+  const u = new URL(location.href);
+  u.hash = "";
+  u.search = "";
+  u.searchParams.set("s", s.id);
+  return u.toString();
+}
+async function shareService(s) {
+  const url = shareUrl(s);
+  if (navigator.share) {
+    try {
+      await navigator.share({ title: `${s.name} — Zinfty`, text: s.description ? `${s.name} · ${s.description}` : s.name, url });
+      return;
+    } catch (err) {
+      if (err?.name === "AbortError") return; // 사용자가 공유 창을 닫음
+    }
+  }
+  try {
+    await navigator.clipboard.writeText(url);
+    toast("링크를 복사했어요. 원하는 곳에 붙여넣어 주세요.");
+  } catch {
+    window.prompt("아래 링크를 복사해 주세요.", url);
+  }
+}
+let pendingSharedId = new URLSearchParams(location.search).get("s");
 
 // =========================================================
 // 피드백 / 버그 제보
@@ -937,6 +1137,12 @@ onSnapshot(collection(db, "services"), snap => {
   state.loaded = true;
   state.loadError = null;
   renderAll();
+  if (pendingSharedId) {
+    const id = pendingSharedId;
+    pendingSharedId = null;
+    history.replaceState(null, "", location.pathname + location.hash);
+    if (serviceById(id)) openDetail(id);
+  }
   if (detailDlg.open && detailState.id) {
     // 평점 집계가 바뀌면 상세창도 갱신 (입력 중인 한줄평은 유지)
     detailState.myComment = $("#rvText", detailDlg)?.value ?? detailState.myComment;

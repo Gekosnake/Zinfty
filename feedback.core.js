@@ -5,7 +5,7 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import {
   getFirestore, collection, doc, getDoc, getDocs, updateDoc, deleteDoc, onSnapshot,
-  query, orderBy, limit, increment, runTransaction, serverTimestamp
+  query, orderBy, limit, increment, runTransaction, serverTimestamp, deleteField
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 const app = initializeApp({
@@ -103,6 +103,10 @@ function renderFeedback() {
     (!sv || (sv === "__hub" ? !f.serviceId : f.serviceId === sv)) &&
     (!q || `${f.message} ${f.contact}`.toLowerCase().includes(q)));
 
+  // 실시간 갱신으로 다시 그려도 작성 중인 답변과 펼친 상태는 유지
+  const drafts = new Map($$("[data-rtext]").map(t => [t.dataset.rtext, t.value]));
+  const opened = new Set($$("details.rpl[open]").map(d => d.dataset.for));
+
   $("#fbList").innerHTML = list.length ? list.map(f => {
     const status = STATUS[f.status] ? f.status : "new";
     return `
@@ -117,6 +121,21 @@ function renderFeedback() {
       <div class="meta">
         ${f.contact ? `연락처: ${esc(f.contact)} · ` : ""}${f.uid ? "로그인 사용자 · " : "비로그인 · "}${esc(f.os)} / ${esc(f.browser)} / ${esc(f.deviceType)} ${esc(f.viewport)}<br>${esc(f.pageUrl)}
       </div>
+      ${f.reply ? `
+      <div class="rep">
+        <div class="rh">💬 운영진 답변 <span>${esc(f.repliedBy || "")} · ${fmt(f.repliedAt)}</span></div>
+        <div class="rb">${esc(f.reply)}</div>
+      </div>` : ""}
+      <details class="rpl" data-for="${esc(f.id)}">
+        <summary>${f.reply ? "✏️ 답변 수정" : "💬 답변 달기"}</summary>
+        ${f.uid ? "" : `<p class="hint">비로그인 제보라 사용자가 사이트에서 답변을 볼 수 없어요.${f.contact ? " 연락처로 직접 답해 주세요." : ""}</p>`}
+        <textarea data-rtext="${esc(f.id)}" maxlength="1000" rows="3" placeholder="사용자의 ‘내 정보’에 표시돼요.">${esc(f.reply || "")}</textarea>
+        <div class="acts">
+          <button class="btn sm pri" data-fid="${esc(f.id)}" data-reply="save">답변 저장</button>
+          ${status !== "done" ? `<button class="btn sm" data-fid="${esc(f.id)}" data-reply="done">저장 + 완료 처리</button>` : ""}
+          ${f.reply ? `<button class="btn sm del" data-fid="${esc(f.id)}" data-reply="clear">답변 삭제</button>` : ""}
+        </div>
+      </details>
       <div class="acts">
         ${Object.entries(STATUS).filter(([k]) => k !== status).map(([k, v]) =>
           `<button class="btn sm" data-fid="${esc(f.id)}" data-set="${k}">${v}(으)로</button>`).join("")}
@@ -124,6 +143,9 @@ function renderFeedback() {
       </div>
     </div>`;
   }).join("") : `<div class="empty">해당하는 제보가 없습니다.</div>`;
+
+  $$("[data-rtext]").forEach(t => { if (drafts.has(t.dataset.rtext)) t.value = drafts.get(t.dataset.rtext); });
+  $$("details.rpl").forEach(d => { if (opened.has(d.dataset.for)) d.open = true; });
 }
 
 $("#fbList").addEventListener("click", async e => {
@@ -131,6 +153,24 @@ $("#fbList").addEventListener("click", async e => {
   if (!b) return;
   const ref = doc(db, "feedback", b.dataset.fid);
   try {
+    if (b.dataset.reply) {
+      const who = auth.currentUser?.email || "";
+      const fid = CSS.escape(b.dataset.fid);
+      if (b.dataset.reply === "clear") {
+        if (!confirm("답변을 삭제할까요?")) return;
+        await updateDoc(ref, { reply: deleteField(), repliedBy: deleteField(), repliedAt: deleteField() });
+        return;
+      }
+      const text = ($(`[data-rtext="${fid}"]`)?.value || "").trim();
+      if (!text) { alert("답변 내용을 입력하세요."); return; }
+      const data = { reply: text.slice(0, 1000), repliedBy: who, repliedAt: serverTimestamp() };
+      if (b.dataset.reply === "done") Object.assign(data, { status: "done", handledBy: who, handledAt: serverTimestamp() });
+      b.disabled = true;
+      const box = $(`details.rpl[data-for="${fid}"]`);
+      if (box) box.open = false;
+      await updateDoc(ref, data);
+      return;
+    }
     if (b.dataset.del) {
       if (!confirm("이 제보를 삭제할까요?")) return;
       await deleteDoc(ref);
